@@ -350,7 +350,7 @@ let custom=[]; let present=new Set(); let dayPos={};
 let opts={nt:3,q:10,pos:true,sig:true,rep:true,shuffle:true,showRat:false,showAll:false,onlySel:true};
 let locks={juntos:[],separados:[]};
 let vagas={Z:[0,0,0],M:[0,0,0],A:[0,0,0]}; let vagasManual=false;
-let result=null; let swapping=null; let sel=null; let gsel=null;
+let result=null; let swapping=null; let sel=null; let gsel=null; let adding=null;
 const W={wPos:0.35,wSig:0.5,wRep:0.6};
 let rules=[]; let rulesRemoved=new Set();
 const rkey=(a,b)=>[a,b].sort((x,y)=>x.localeCompare(y,'pt-BR')).join('|');
@@ -655,7 +655,7 @@ function renderResult0(){
   const r=result; const maxAbs=Math.max(0.5,...r.teams.map(t=>Math.abs(t.D)));
   let h='';
   if(r.example) h+='<div class="banner">Exemplo com os atletas do último sábado ('+DATA.meta.ate+'). Marque quem veio hoje e toque em Sortear.</div>';
-  h+='<div class="hint" style="margin-bottom:8px">Toque (ou arraste) um atleta para trocar de time. A prévia se atualiza na hora. O botão ↻ substitui por alguém que não está no sorteio. Toque na letra da posição para mudar Z → M → A. Toque num goleiro e depois no de outro time para trocar.</div>';
+  h+='<div class="hint" style="margin-bottom:8px">Toque (ou arraste) um atleta para trocar de time. A prévia se atualiza na hora. O botão ↻ substitui por alguém que não está no sorteio. Em “+ Adicionar atleta” você coloca direto no time quem faltou (ou digita um nome novo). Toque na letra da posição para mudar Z → M → A. Toque num goleiro e depois no de outro time para trocar.</div>';
   if(gsel!==null&&r.gkS.mode==='perm'&&r.teams[gsel]){ dock.hidden=false; dock.innerHTML='<span><b>'+esc(r.teams[gsel].gk[0])+'</b> (goleiro do '+r.teams[gsel].c.n+')</span><span class="hint">Toque no goleiro de outro time para trocar.</span><button type="button" id="selCancel" class="btn-ghost">Cancelar</button>'; }
   else if(sel&&r.teams[sel.t]&&r.teams[sel.t].players[sel.p]){ const st=r.teams[sel.t], sp=st.players[sel.p];
     dock.hidden=false; dock.innerHTML='<span><b>'+esc(sp.n)+'</b> ('+st.c.n+')</span><span class="hint">Toque em outro atleta para trocar de lugar, ou mova para:</span>'+r.teams.map((x,i)=>i===sel.t?'':'<button type="button" data-mv="'+i+'">'+x.c.n+'</button>').join('')+'<button type="button" id="selCancel" class="btn-ghost">Cancelar</button>'; }
@@ -675,9 +675,15 @@ function renderResult0(){
       if(gs.mode==='perm') gk='<li class="gkrow"><span class="tag" title="Goleiro">G</span><button type="button" class="pn'+(gsel===ti?' selg':'')+'" data-gk="'+ti+'" aria-pressed="'+(gsel===ti)+'">'+esc(t.gk[0])+'</button></li>';
       else if(gs.mode==='extra') gk='<li class="gkrow"><span class="tag" title="Goleiro">G</span><span class="n">'+gs.gks.map((q,qi)=>'<button type="button" class="pn gmore" data-gmore="'+ti+':'+qi+'" title="Fazer '+esc(q.n)+' jogar mais com este time">'+esc(q.n)+((ti===gs.ex&&qi===gs.x)?' <span class="hint">(joga mais)</span>':'')+'</button>').join(' / ')+'</span></li>';
       else gk='<li class="gkrow"><span class="tag" title="Goleiro">G</span><span class="n">'+t.gk.map(esc).join(' / ')+'</span></li>'; }
+    let addui='';
+    if(adding===ti){
+      const used=new Set(r.teams.flatMap(x=>x.players.map(y=>y.n)).concat(r.teams.flatMap(x=>x.gk||[])));
+      const opt=roster.filter(x=>!used.has(x.n)).map(x=>'<option value="'+esc(x.n)+'">'+esc(x.n)+(posOf(x)==='G'?' (goleiro)':'')+'</option>').join('');
+      addui='<li class="swapli" style="padding:0"><div class="swap" style="width:100%"><select id="adSel" aria-label="Atleta a adicionar no '+t.c.n+'"><option value="">Adicionar atleta…</option>'+opt+'</select><input id="adNew" type="text" placeholder="ou nome novo" aria-label="Nome de atleta que não está no elenco" style="flex:1 1 120px;min-width:0"><select id="adPos" aria-label="Posição"><option value="">Posição usual</option><option value="Z">Zagueiro</option><option value="M">Meia</option><option value="A">Atacante</option></select><button type="button" class="btn-primary" data-adok="'+ti+'">Adicionar</button><button type="button" data-adno="1">Cancelar</button></div></li>';
+    } else addui='<li class="addrow" style="padding:0"><button type="button" class="btn-ghost" data-ad="'+ti+'" style="width:100%">+ Adicionar atleta</button></li>';
     const cn={Z:0,M:0,A:0}; t.players.forEach(p=>cn[p.pos]++);
     const comp=POS.filter(g=>cn[g]).map(g=>cn[g]+g).join(' · ');
-    return '<article class="team '+t.c.k+'" data-team="'+ti+'"><header><div><h3>'+t.c.n+'</h3><small>'+t.players.length+' atletas<br>'+comp.replace(/ · /g,' ')+'</small></div><small class="pw" title="Força prevista em pontos por sábado, relativa à média dos times">'+fmt(t.D).replace('.',',')+' pts</small></header><ul class="plist">'+lis+gk+'</ul></article>';
+    return '<article class="team '+t.c.k+'" data-team="'+ti+'"><header><div><h3>'+t.c.n+'</h3><small>'+t.players.length+' atletas<br>'+comp.replace(/ · /g,' ')+'</small></div><small class="pw" title="Força prevista em pontos por sábado, relativa à média dos times">'+fmt(t.D).replace('.',',')+' pts</small></header><ul class="plist">'+lis+gk+addui+'</ul></article>';
   }).join('')+'</div>';
   const bothIn=rules.filter(x=>teamOf(x.a)>=0&&teamOf(x.b)>=0);
   const viol=bothIn.filter(x=>teamOf(x.a)===teamOf(x.b));
@@ -759,7 +765,7 @@ function showImage(){
 
 /* ---------- eventos ---------- */
 function changed(){ if(result&&result.example){ result=null; renderResult(); } saveLS(); }
-function runDraw(){ swapping=null; sel=null; gsel=null; gsel=null; const r=draw(); result=r; renderResult(); $('#resSec').scrollIntoView({behavior:'smooth',block:'start'}); }
+function runDraw(){ adding=null; swapping=null; sel=null; gsel=null; gsel=null; const r=draw(); result=r; renderResult(); $('#resSec').scrollIntoView({behavior:'smooth',block:'start'}); }
 $('#go').onclick=runDraw;
 $('#ntSeg').addEventListener('click',function(e){ const b=e.target.closest('button'); if(!b) return; const n=+b.dataset.nt; if(n===opts.nt) return; setNT(n); result=null; sel=null; swapping=null; vagasManual=false; autoVagas(); changed(); renderAll(); });
 document.addEventListener('click',function(e){
@@ -880,7 +886,7 @@ resEl.addEventListener('dragover',function(e){ if(!dragSrc) return; const tm=e.t
 resEl.addEventListener('drop',function(e){ if(!dragSrc||!result||!result.teams) return; const tm=e.target.closest('article.team'); if(!tm) return; e.preventDefault(); const src=dragSrc; dragSrc=null; clearDrag();
   const li=e.target.closest('li[data-drag]'); if(li){ const d=li.dataset.drag.split(':').map(Number); if(d[0]!==src[0]) swapPlayers(src[0],src[1],d[0],d[1]); return; }
   const to=+tm.dataset.team; if(to!==src[0]) movePlayer(src[0],src[1],to); });
-function edited(){ sel=null; swapping=null; gsel=null; result.edited=true; result.example=false; renderResult(); }
+function edited(){ adding=null; sel=null; swapping=null; gsel=null; result.edited=true; result.example=false; renderResult(); }
 document.addEventListener('click',function(e){
   const b=e.target.closest('button'); if(!b||!result||!result.teams) return;
   if(b.dataset.sel){ const x=b.dataset.sel.split(':').map(Number); const a=x[0],i=x[1];
@@ -888,6 +894,12 @@ document.addEventListener('click',function(e){
     if(sel.t===a&&sel.p===i){ sel=null; return renderResult(); }
     if(sel.t===a){ sel={t:a,p:i}; return renderResult(); }
     return swapPlayers(sel.t,sel.p,a,i); }
+  if(b.dataset.ad!==undefined){ adding=+b.dataset.ad; sel=null; swapping=null; gsel=null; return renderResult(); }
+  if(b.dataset.adno){ adding=null; return renderResult(); }
+  if(b.dataset.adok!==undefined){ const ti=+b.dataset.adok; const nm=($('#adNew').value||'').trim().replace(/\s+/g,' ')||$('#adSel').value; if(!nm) return;
+    if(result.teams.some(x=>x.players.some(y=>y.n.toLowerCase()===nm.toLowerCase()))) return;
+    const np=byName(nm)||roster.find(x=>x.n.toLowerCase()===nm.toLowerCase()); const pv=$('#adPos').value; let pos=pv||(np&&posOf(np)!=='G'?posOf(np):'M'); if(!POS.includes(pos)) pos='M';
+    result.teams[ti].players.push(np?{n:np.n,pos:pos,r:effR(np,pos),s:np.s,s2:np.s*np.s}:{n:nm,pos:pos,r:0,s:1,s2:1}); sortTeam(result.teams[ti]); return edited(); }
   if(b.dataset.mv!==undefined&&sel){ return movePlayer(sel.t,sel.p,+b.dataset.mv); }
   if(b.id==='selCancel'){ sel=null; gsel=null; return renderResult(); }
   if(b.dataset.gk!==undefined){ const ti=+b.dataset.gk; if(gsel===null){ gsel=ti; sel=null; swapping=null; return renderResult(); }
