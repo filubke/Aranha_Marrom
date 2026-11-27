@@ -458,13 +458,13 @@ function append_(req) {
     sj.getRange(startJ, 1).setNumberFormat('dd/MM/yyyy');
 
     // Lances (gols e faltas graves) e goleiros: abas novas, só da súmula
-    var sl = ensureTab_(ss, CFG.TAB_LANCES, ['Data', 'Jogo', 'Ordem', 'Time', 'Autor', 'Assistência', 'Placar (A-B)', 'Tipo', 'Hora']);
-    try { if (!sl.getRange(1, 9).getValue()) sl.getRange(1, 9).setValue('Hora').setFontWeight('bold'); } catch (eh) {}
+    var sl = ensureTab_(ss, CFG.TAB_LANCES, ['Data', 'Jogo', 'Ordem', 'Time', 'Autor', 'Assistência', 'Placar (A-B)', 'Tipo', 'Hora', 'Minuto']);
+    try { if (!sl.getRange(1, 9).getValue()) sl.getRange(1, 9).setValue('Hora').setFontWeight('bold'); if (!sl.getRange(1, 10).getValue()) sl.getRange(1, 10).setValue('Minuto').setFontWeight('bold'); } catch (eh) {}
     var sg = ensureTab_(ss, CFG.TAB_GK, ['Data', 'Jogo', 'Time A', 'Goleiro A', 'Time B', 'Goleiro B']);
     if (req.replace) { dropOwn_(sl, req.date); dropOwn_(sg, req.date); }
     var sp = function (n) { return n ? (spell[norm_(n)] || String(n).trim()) : ''; };
-    var rowsL = (req.lances || []).map(function (l) { return [dateObj, l.jogo, l.ordem, l.time, sp(l.autor), sp(l.assist), l.placar || '', l.tipo || 'Gol', l.hora || '']; });
-    if (rowsL.length) { var rl = sl.getRange(sl.getLastRow() + 1, 1, rowsL.length, 9); rl.setValues(rowsL); sl.getRange(rl.getRow(), 1, rowsL.length, 1).setNumberFormat('dd/MM/yyyy'); sl.getRange(rl.getRow(), 9, rowsL.length, 1).setNumberFormat('HH:mm'); }
+    var rowsL = (req.lances || []).map(function (l) { return [dateObj, l.jogo, l.ordem, l.time, sp(l.autor), sp(l.assist), l.placar || '', l.tipo || 'Gol', l.hora || '', l.minuto === '' || l.minuto == null ? '' : l.minuto]; });
+    if (rowsL.length) { var rl = sl.getRange(sl.getLastRow() + 1, 1, rowsL.length, 10); rl.setValues(rowsL); sl.getRange(rl.getRow(), 1, rowsL.length, 1).setNumberFormat('dd/MM/yyyy'); sl.getRange(rl.getRow(), 9, rowsL.length, 1).setNumberFormat('HH:mm'); }
     var rowsG = (req.goleiros || []).map(function (g) { return [dateObj, g.n, g.timeA, sp(g.gkA), g.timeB, sp(g.gkB)]; });
     if (rowsG.length) { var rg = sg.getRange(sg.getLastRow() + 1, 1, rowsG.length, 6); rg.setValues(rowsG); sg.getRange(rg.getRow(), 1, rowsG.length, 1).setNumberFormat('dd/MM/yyyy'); }
     SpreadsheetApp.flush();
@@ -508,7 +508,7 @@ function pdfLogo_() {
   } catch (e) { return ''; }
 }
 
-function hr_(l) { return l.hora ? '<span class="sub">' + esc_(l.hora) + '</span> ' : ''; }
+function hr_(l) { var s = [l.hora || '', (l.minuto !== '' && l.minuto != null) ? l.minuto + "'" : ''].filter(function (x) { return x; }).join(' · '); return s ? '<span class="sub">' + esc_(s) + '</span> ' : ''; }
 
 function pdfHtml_(req, logo) {
   var p = String(req.date).split('-'), dia = p[2] + '/' + p[1] + '/' + p[0];
