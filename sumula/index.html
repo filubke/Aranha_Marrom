@@ -318,9 +318,10 @@ const fl=g=>g.fouls||(g.fouls=[]);
 const hhmm=x=>{ if(!x||!x.t) return ''; try{ return new Date(x.t).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}); }catch(e){ return ''; } };
 const clkMs=g=>{ const c=g&&g.clk; if(!c) return 0; return (c.b||0)+(c.r?Math.max(0,Date.now()-c.s):0); };
 const clkFmt=ms=>{ const s=Math.floor(ms/1000), m=Math.floor(s/60); return String(m).padStart(2,'0')+':'+String(s%60).padStart(2,'0'); };
-const clkMin=x=>(x&&typeof x.m==='number')?(Math.floor(x.m/60000)+1)+"'":'';
+const minTxt=x=>{ if(!x||typeof x.m!=='number') return ''; const lim=(x.d||0)*60000; if(lim&&x.m>=lim) return x.d+'+'+(Math.floor((x.m-lim)/60000)+1); return String(Math.floor(x.m/60000)+1); };
+const clkMin=x=>{ const s=minTxt(x); return s?s+"'":''; };
 const tmin=x=>[hhmm(x),clkMin(x)].filter(Boolean).join(' · ');
-const stampM=g=>(g.clk&&g.clk.st)?{m:clkMs(g)}:{};
+const stampM=g=>(g.clk&&g.clk.st)?{m:clkMs(g),d:g.clk.d||S.dur||10}:{};
 const pauseClk=g=>{ if(g.clk&&g.clk.r){ g.clk.b=clkMs(g); g.clk.r=0; } };
 const hrs=x=>{ const h=tmin(x); return h?'<i class="hr">'+h+'</i>':''; };
 function setOrder(first,second){const n=S.teams.length; const rest=[]; for(let i=0;i<n;i++) if(i!==first&&i!==second) rest.push(i); S.order=[first,second].concat(rest);}
@@ -400,8 +401,8 @@ function buildPayload(){
   S.games.forEach((g,i)=>{ if(!g.done) return; const [a,b]=score(g); const A=TK[S.teams[g.a].c].sheet,B=TK[S.teams[g.b].c].sheet;
     jogos.push({n:i+1,timeA:A,golsA:a,golsB:b,timeB:B});
     gks.push({n:i+1,timeA:A,gkA:g.gk[0]||'',timeB:B,gkB:g.gk[1]||''});
-    let pa=0,pb=0; g.goals.forEach((x,k)=>{ x.s===0?pa++:pb++; lances.push({jogo:i+1,ordem:k+1,time:x.s===0?A:B,autor:x.by==='*'?'':x.by,assist:x.as||'',placar:pa+'-'+pb,tipo:'Gol',hora:hhmm(x),minuto:(typeof x.m==='number'?Math.floor(x.m/60000)+1:'')}); });
-    fl(g).forEach((f,k)=>{ lances.push({jogo:i+1,ordem:g.goals.length+k+1,time:f.s===0?A:B,autor:f.by,assist:'',placar:pa+'-'+pb,tipo:FK(f).n,hora:hhmm(f),minuto:(typeof f.m==='number'?Math.floor(f.m/60000)+1:'')}); }); });
+    let pa=0,pb=0; g.goals.forEach((x,k)=>{ x.s===0?pa++:pb++; lances.push({jogo:i+1,ordem:k+1,time:x.s===0?A:B,autor:x.by==='*'?'':x.by,assist:x.as||'',placar:pa+'-'+pb,tipo:'Gol',hora:hhmm(x),minuto:minTxt(x)}); });
+    fl(g).forEach((f,k)=>{ lances.push({jogo:i+1,ordem:g.goals.length+k+1,time:f.s===0?A:B,autor:f.by,assist:'',placar:pa+'-'+pb,tipo:FK(f).n,hora:hhmm(f),minuto:minTxt(f)}); }); });
   return {action:'append',date:S.date,jogos:jogos,atletas:rows.map(r=>({agr:r.agr||0,total:r.total,time:r.time,nome:r.nome,gols:r.gols,ass:r.ass,vit:r.vit,emp:r.emp,assid:r.assid,falta:r.falta,bonus:r.bonus,gs:r.gs,pos:r.pos,ausente:!!r.ausente})),lances:lances,goleiros:gks,app:'sumula-am-1'};
 }
 /* leitura do texto do sorteio ("Copiar texto") */
@@ -486,7 +487,7 @@ function showToast(msg,act){ui.toast={msg,act}; renderToast(); clearTimeout(tmr)
 function renderToast(){const el=$('#toast'); const t=ui.toast; el.innerHTML=t?'<div class="toast" role="status"><span>'+esc(t.msg)+'</span>'+(t.act?'<button data-act="toastact">'+esc(t.act.label)+'</button>':'')+'</div>':'';}
 
 /* ---------- views ---------- */
-const VERSION='0.9';
+const VERSION='0.9.1';
 const dtxt=iso=>{const p=iso.split('-'); return p[2]+'/'+p[1]+'/'+p[0];};
 function render(){
   const n=S.games.length, done=S.games.filter(g=>g.done).length;
